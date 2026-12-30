@@ -95,6 +95,8 @@ class AudioInputAndRecorderManager {
   private inputGainNode: GainNode | null = null;
   private analyserNode: AnalyserNode | null = null;
   private monitorGateGain: GainNode | null = null;
+  /** Feeds the record-only amp, so a take captures the live guitar even while Monitor is off */
+  private recordGateGain: GainNode | null = null;
 
   private activeDeviceId: string = 'default';
   private inputGainVal = 1.25;
@@ -180,6 +182,9 @@ class AudioInputAndRecorderManager {
     this.inputGainNode.connect(this.analyserNode);
     this.inputGainNode.connect(this.monitorGateGain);
     this.monitorGateGain.connect(guitarEngine.getLiveAmpInputNode());
+    this.recordGateGain = ctx.createGain();
+    this.recordGateGain.gain.value = 0;
+    this.inputGainNode.connect(this.recordGateGain);
 
     return this.listInputDevices();
   }
@@ -193,6 +198,7 @@ class AudioInputAndRecorderManager {
       this.inputGainNode?.disconnect();
       this.analyserNode?.disconnect();
       this.monitorGateGain?.disconnect();
+      this.recordGateGain?.disconnect();
     } catch {
       // ignore disconnect errors
     }
@@ -202,6 +208,7 @@ class AudioInputAndRecorderManager {
     this.inputGainNode = null;
     this.analyserNode = null;
     this.monitorGateGain = null;
+    this.recordGateGain = null;
     this.monitoringEnabled = false;
   }
 
@@ -219,6 +226,29 @@ class AudioInputAndRecorderManager {
       const ctx = guitarEngine.getContext();
       this.monitorGateGain.gain.setTargetAtTime(enabled ? 1.0 : 0.0, ctx.currentTime, 0.02);
     }
+    this.updateRecordGate();
+  }
+
+  /**
+   * While an amp or full-mix take runs with Monitor off, the live guitar goes through a second amp that is heard
+   * only by the recorder. With Monitor on it is already in the main amp, so this path stays closed.
+   */
+  private updateRecordGate() {
+    if (!this.recordGateGain) return;
+    const ctx = guitarEngine.getContext();
+    const open = this.isRecording && this.recordMode !== 'guitar-di' && !this.monitoringEnabled;
+    if (open) this.recordGateGain.connect(guitarEngine.openRecordOnlyAmp());
+    this.recordGateGain.gain.setTargetAtTime(open ? 1.0 : 0.0, ctx.currentTime, 0.01);
+  }
+
+  private closeRecordPath() {
+    try {
+      this.recordGateGain?.disconnect();
+    } catch {
+      // already disconnected
+    }
+    if (this.recordGateGain) this.recordGateGain.gain.value = 0;
+    guitarEngine.closeRecordOnlyAmp();
   }
 
   /**
@@ -289,6 +319,7 @@ class AudioInputAndRecorderManager {
     this.captureSilentSink = silentSink;
     this.isRecording = true;
     this.recordStartMs = performance.now();
+    this.updateRecordGate();
   }
 
   public stopRecording(takeNumber: number): RecordedTake | null {
@@ -306,6 +337,7 @@ class AudioInputAndRecorderManager {
     this.captureSourceNode = null;
     this.captureProcessor = null;
     this.captureSilentSink = null;
+    this.closeRecordPath();
 
     if (this.recordedChunks.length === 0) return null;
     const { blob, durationSec, peaks } = encodeWavBlob(this.recordedChunks, ctx.sampleRate);
@@ -338,6 +370,7 @@ class AudioInputAndRecorderManager {
     this.captureSourceNode = null;
     this.captureProcessor = null;
     this.captureSilentSink = null;
+    this.closeRecordPath();
     this.recordedChunks = [];
   }
 }

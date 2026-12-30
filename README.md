@@ -4,32 +4,33 @@ A Gibson/Zoundio-inspired electric guitar practice web app built with React, Typ
 
 ## Features
 
-- **Realistic Electric Guitar & Virtual Tube Amp**: Extended Karplus-Strong physical string waveguide with Neck/Middle/Bridge pickup modeling, Palm Mute, dual-stage tube overdrive, 3-band EQ, synthesized 4×12 cabinet IR, tape delay, and spring reverb.
+- **Real Electric Guitar & Virtual Tube Amp**: Recorded electric guitar notes (open and muted, two takes each) played through a modelled amp: pickup voicing, three tube stages, tone stack, power amp, 4×12 or 2×12 speaker cabinet, delay, and reverb.
 - **Blues, Metal & Essential Scales**: 12 scales across all 12 keys and 6 tunings (`E Standard`, `Drop D`, `Eb Standard`, `D Standard`, `Drop C`, `Open G`), CAGED box positions, playable scale demo, playable Blues & Metal riffs, and live mic/USB pitch highlighting.
 - **Precision Chromatic Tuner**: YIN pitch detector supporting Drop C (65 Hz) up to 24th fret, string lock, and ear-reference tones.
 - **Metronome & Backing Tracks**: Sample-accurate lookahead metronome (`40–240 BPM`, Tap Tempo, odd time signatures) + 12-Bar Blues Shuffle, Slow Minor Blues, Heavy Metal Double-Kick Chug, and Thrash Gallop grooves synced to your root key.
-- **USB Guitar Interface & WAV Recording Studio**: Raw guitar input (`echoCancellation: false`, `noiseSuppression: false`, `autoGainControl: false`), live virtual amp monitoring, oscilloscope waveform, peak/clip meter, and 16-bit uncompressed `.wav` export.
+- **USB Guitar Interface & WAV Recording Studio**: Raw guitar input (`echoCancellation: false`, `noiseSuppression: false`, `autoGainControl: false`), live virtual amp monitoring, recording through the amp even with monitoring off, oscilloscope waveform, peak/clip meter, and 16-bit uncompressed `.wav` export.
 
-## Running on Another Computer
+## Try It Online
 
-Make sure [Node.js](https://nodejs.org/) (v18+ recommended) is installed, then run:
+https://fretforge.immortalvenm.workers.dev
+
+## Running on Your Computer
+
+Install [Node.js](https://nodejs.org/) (LTS version). On Windows, double-click **Start FretForge.bat**. On anything else, run:
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open the local URL printed in the terminal (default `http://localhost:5173`).
+Then open the local URL printed in the terminal (default `http://localhost:5173`).
 
-> **Note:** When copying this folder to another computer or uploading to GitHub, you do **not** need to copy `node_modules/` or `dist/` — `npm install` will recreate them cleanly.
+You do **not** need to copy `node_modules/` or `dist/` to another computer. `npm install` recreates them.
 
-## Pushing to a New GitHub Repository
+## Cloudflare
 
-```bash
-git init
-git add .
-git commit -m "Initial commit: FretForge Studio guitar app"
-git branch -M main
-git remote add origin https://github.com/<your-username>/fretforge-guitar.git
-git push -u origin main
-```
+`wrangler.jsonc` describes the site for Cloudflare Workers. Build command: `npm run build`. Deploy command: `npx wrangler deploy`.
+
+## Credits
+
+Guitar recordings: *Black And Green Guitars* by [Karoryfer Samples](https://github.com/sfzinstruments/karoryfer.black-and-green-guitars), released as CC0 (public domain). See `public/samples/guitar/CREDITS.txt`.

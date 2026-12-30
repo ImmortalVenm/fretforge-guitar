@@ -1,0 +1,6 @@
+Recorded guitar notes: "Black And Green Guitars" sample library, Karoryfer Samples (Karoryfer Lecolds).
+Hofner Club guitar, recorded by Brian Wood.
+Source: https://github.com/sfzinstruments/karoryfer.black-and-green-guitars
+License: CC0 1.0 Universal (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/
+
+Changes made for FretForge: selected notes only, trimmed, fine-tuned, levelled and converted to MP3.

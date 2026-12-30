@@ -127,6 +127,7 @@ export const InteractiveFretboard: React.FC<InteractiveFretboardProps> = ({
       palmMute: opts?.palmMute ?? palmMute,
       duration: opts?.duration,
       velocity: 0.92,
+      string: stringIdx,
     });
     const key = `${stringIdx}-${fret}`;
     setPlayingCell(key);
@@ -173,6 +174,7 @@ export const InteractiveFretboard: React.FC<InteractiveFretboardProps> = ({
           palmMute,
           duration: (stepMs / 1000) * 1.15,
           velocity: idx === 0 || idx === seq.length - 1 ? 0.98 : 0.85,
+          string: note.stringIdx,
         });
         setPlayingCell(`${note.stringIdx}-${note.fret}`);
       }, idx * stepMs);
@@ -214,6 +216,7 @@ export const InteractiveFretboard: React.FC<InteractiveFretboardProps> = ({
         guitarEngine.playNote(midi, {
           palmMute: n.palmMute ?? false,
           velocity: n.accent ? 0.98 : 0.82,
+          string: n.stringIdx,
           duration: (durMs / 1000) * (n.palmMute ? 0.8 : 1.15),
         });
         setPlayingCell(`${n.stringIdx}-${clampedFret}`);

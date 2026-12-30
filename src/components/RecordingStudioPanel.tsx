@@ -140,6 +140,13 @@ export const RecordingStudioPanel: React.FC<RecordingStudioPanelProps> = ({
       if (take) {
         takeCounterRef.current += 1;
         setTakes((prev) => [take, ...prev]);
+        if (Math.max(...take.waveformPeaks) < 0.004) {
+          setRecError(
+            micActive
+              ? 'That take is silent. Check that the right input is selected and that the signal level moves when you play.'
+              : 'That take is silent. Connect your guitar or mic first, or play the on-screen fretboard while recording.'
+          );
+        }
       }
       return;
     }
@@ -329,6 +336,11 @@ export const RecordingStudioPanel: React.FC<RecordingStudioPanelProps> = ({
               <AlertTriangle size={13} aria-hidden="true" />
               Use headphones with a USB guitar interface to avoid speaker feedback.
             </p>
+            {micActive && !liveMonitor && (
+              <p style={{ margin: 0, fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                With Monitor off you won&apos;t hear your guitar through the amp, but recordings still include it.
+              </p>
+            )}
           </div>
 
           {/* Live Oscilloscope */}

@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Flame, Music, Sliders, Volume2, Zap } from 'lucide-react';
 import { AMP_PRESETS, AmpSettings, guitarEngine } from '../audio/guitarEngine';
+import { getSampleStatus, loadGuitarSamples, subscribeSampleStatus } from '../audio/guitarSamples';
 import { AmpPresetId } from '../theory/musicTheory';
 
 interface AmpRackProps {
@@ -18,6 +19,13 @@ export const AmpRack: React.FC<AmpRackProps> = ({
   onTogglePalmMute,
   rootPitchClass,
 }) => {
+  const [samples, setSamples] = useState(getSampleStatus);
+  useEffect(() => {
+    const unsubscribe = subscribeSampleStatus(setSamples);
+    void loadGuitarSamples();
+    return unsubscribe;
+  }, []);
+
   const handleSelectPreset = (id: AmpPresetId) => {
     const next = { ...AMP_PRESETS[id].settings };
     guitarEngine.applySettings(next);
@@ -139,6 +147,14 @@ export const AmpRack: React.FC<AmpRackProps> = ({
           </button>
         </div>
       </div>
+
+      {samples.state !== 'ready' && (
+        <p role="status" style={{ margin: '0 0 0.6rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+          {samples.state === 'error'
+            ? 'Some recorded guitar notes could not load, so those notes use a simpler backup sound. Reload the page to try again.'
+            : `Loading the recorded guitar… ${Math.round((samples.loaded / samples.total) * 100)}%`}
+        </p>
+      )}
 
       <div className="amp-knobs-grid">
         <div className="slider-group">

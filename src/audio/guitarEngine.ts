@@ -207,7 +207,7 @@ interface Voice {
 
 class GuitarAudioEngine {
   private ctx: AudioContext | null = null;
-  private settings: AmpSettings = { ...AMP_PRESETS['blues-crunch'].settings };
+  private settings: AmpSettings = { ...AMP_PRESETS['metal-high-gain'].settings };
 
   private rig!: AmpRig;
   private pickup!: PickupTone;
@@ -221,6 +221,9 @@ class GuitarAudioEngine {
   private recordMixBus!: GainNode;
   private ampRecordTap!: DynamicsCompressorNode;
   private mixRecordTap!: DynamicsCompressorNode;
+
+  private meter!: AnalyserNode;
+  private meterData = new Float32Array(1024);
 
   private bufferCache = new Map<string, AudioBuffer>();
   private activeVoices: Voice[] = [];
@@ -266,11 +269,24 @@ class GuitarAudioEngine {
     this.backingBus.connect(speakers);
     speakers.connect(ctx.destination);
 
+    this.meter = ctx.createAnalyser();
+    this.meter.fftSize = 1024;
+    this.rig.output.connect(this.meter);
+
     this.rig.output.connect(this.ampRecordBus);
     this.ampRecordBus.connect(this.ampRecordTap);
     this.ampRecordBus.connect(this.recordMixBus);
     this.backingBus.connect(this.recordMixBus);
     this.recordMixBus.connect(this.mixRecordTap);
+  }
+
+  /** How loud the amp is right now (RMS). Does not start audio by itself. */
+  public getOutputLevel(): number {
+    if (!this.ctx) return 0;
+    this.meter.getFloatTimeDomainData(this.meterData);
+    let sum = 0;
+    for (const v of this.meterData) sum += v * v;
+    return Math.sqrt(sum / this.meterData.length);
   }
 
   public getSettings(): AmpSettings {

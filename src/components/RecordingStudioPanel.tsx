@@ -98,7 +98,7 @@ export const RecordingStudioPanel: React.FC<RecordingStudioPanelProps> = ({
     ctx.clearRect(0, 0, w, h);
 
     // Center studio grid line
-    ctx.strokeStyle = 'rgba(240, 171, 60, 0.16)';
+    ctx.strokeStyle = 'rgba(160, 175, 186, 0.2)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, h / 2);
@@ -107,7 +107,7 @@ export const RecordingStudioPanel: React.FC<RecordingStudioPanelProps> = ({
 
     if (!micActive || !liveWaveform) return;
 
-    ctx.strokeStyle = isRecording ? '#f87171' : '#f0ab3c';
+    ctx.strokeStyle = isRecording ? '#f87171' : '#ffb15c';
     ctx.lineWidth = 2;
     ctx.beginPath();
 

@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { Flame, Music, Sliders, Volume2, Zap } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Zap } from 'lucide-react';
+import { AmpTubes } from './AmpTubes';
+import { Knob } from './Knob';
 import { AMP_PRESETS, AmpSettings, guitarEngine } from '../audio/guitarEngine';
 import { getSampleStatus, loadGuitarSamples, subscribeSampleStatus } from '../audio/guitarSamples';
 import { AmpPresetId } from '../theory/musicTheory';
@@ -57,211 +59,105 @@ export const AmpRack: React.FC<AmpRackProps> = ({
     }
   };
 
+  // Tubes: Gain sets how hot they run, and the sound itself makes them flare
+  const rackRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = rackRef.current;
+    if (!el) return;
+    const idle = 0.22 + (settings.gain / 100) * 0.4;
+    el.style.setProperty('--glow', idle.toFixed(3));
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let raf = 0;
+    let flare = 0;
+    let shown = idle;
+    const tick = () => {
+      const level = Math.min(1, guitarEngine.getOutputLevel() * 2.2);
+      flare += (level - flare) * (level > flare ? 0.25 : 0.04);
+      const next = Math.min(1, idle + flare * 0.5);
+      if (Math.abs(next - shown) > 0.004) {
+        shown = next;
+        el.style.setProperty('--glow', next.toFixed(3));
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [settings.gain]);
+
   return (
-    <section className="amp-rack" aria-label="Virtual Tube Amplifier and Cabinet Controls">
-      <div className="amp-top-row">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              fontWeight: 700,
-              fontSize: '0.88rem',
-              color: 'var(--gold-bright)',
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
-            }}
-          >
-            <Sliders size={16} aria-hidden="true" />
-            Tube Amp &amp; 4×12 Cab
-          </span>
-
-          <div className="amp-presets" role="group" aria-label="Amplifier Tone Presets">
-            {(Object.keys(AMP_PRESETS) as AmpPresetId[]).map((id) => {
-              const p = AMP_PRESETS[id];
-              const isSelected = settings.preset === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  className={`btn ${
-                    isSelected
-                      ? id === 'metal-high-gain'
-                        ? 'btn-metal-active'
-                        : id === 'clean-twin'
-                          ? 'btn-blues-active'
-                          : 'btn-active'
-                      : ''
-                  }`}
-                  aria-pressed={isSelected}
-                  onClick={() => handleSelectPreset(id)}
-                  style={{ padding: '0.32rem 0.7rem', minHeight: '32px', fontSize: '0.78rem' }}
-                >
-                  {id === 'metal-high-gain' ? (
-                    <Flame size={14} aria-hidden="true" />
-                  ) : (
-                    <Zap size={14} aria-hidden="true" />
-                  )}
-                  {p.label}
-                </button>
-              );
-            })}
-          </div>
+    <section className="amp-rack" ref={rackRef} aria-label="Virtual tube amplifier and cabinet controls">
+      <div className="amp-grille">
+        <AmpTubes />
+        <div className="amp-mesh" aria-hidden="true" />
+        <div className="amp-badge">
+          <strong>{AMP_PRESETS[settings.preset].label}</strong>
+          <span>{AMP_PRESETS[settings.preset].subtitle.replace(' · ', ', ')}</span>
         </div>
+        <span className="amp-lamp" aria-hidden="true" />
+      </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <div role="group" aria-label="Guitar Pickup Selector" style={{ display: 'inline-flex', gap: '0.25rem' }}>
-            {(['neck', 'middle', 'bridge'] as const).map((pos) => (
+      <div className="amp-face">
+        <div className="amp-top-row">
+          <div className="amp-presets" role="group" aria-label="Amplifier tone presets">
+            {(Object.keys(AMP_PRESETS) as AmpPresetId[]).map((id) => (
               <button
-                key={pos}
+                key={id}
                 type="button"
-                className={`btn ${settings.pickupPosition === pos ? 'btn-active' : ''}`}
-                aria-pressed={settings.pickupPosition === pos}
-                onClick={() => updateField('pickupPosition', pos)}
-                style={{ padding: '0.25rem 0.55rem', minHeight: '30px', fontSize: '0.74rem', textTransform: 'capitalize' }}
+                className={`btn amp-channel ${settings.preset === id ? 'btn-active' : ''}`}
+                data-channel={id}
+                aria-pressed={settings.preset === id}
+                onClick={() => handleSelectPreset(id)}
               >
-                {pos}
+                {AMP_PRESETS[id].label}
               </button>
             ))}
           </div>
 
-          <button
-            type="button"
-            className={`btn ${palmMute ? 'btn-metal-active' : ''}`}
-            aria-pressed={palmMute}
-            onClick={onTogglePalmMute}
-            style={{ padding: '0.25rem 0.65rem', minHeight: '30px', fontSize: '0.76rem' }}
-          >
-            Palm Mute: {palmMute ? 'ON' : 'OFF'}
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={handleTestStrum}
-            style={{ padding: '0.25rem 0.75rem', minHeight: '30px', fontSize: '0.78rem' }}
-          >
-            <Music size={14} aria-hidden="true" />
-            Test Tone
-          </button>
-        </div>
-      </div>
-
-      {samples.state !== 'ready' && (
-        <p role="status" style={{ margin: '0 0 0.6rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-          {samples.state === 'error'
-            ? 'Some recorded guitar notes could not load, so those notes use a simpler backup sound. Reload the page to try again.'
-            : `Loading the recorded guitar… ${Math.round((samples.loaded / samples.total) * 100)}%`}
-        </p>
-      )}
-
-      <div className="amp-knobs-grid">
-        <div className="slider-group">
-          <label className="slider-header" htmlFor="amp-gain">
-            <span>Gain / Drive</span>
-            <span className="slider-value">{settings.gain}</span>
-          </label>
-          <input
-            id="amp-gain"
-            type="range"
-            min={0}
-            max={100}
-            value={settings.gain}
-            onChange={(e) => updateField('gain', Number(e.target.value))}
-          />
+          <div className="amp-switches">
+            <div role="group" aria-label="Guitar pickup selector" className="pickup-switch">
+              {(['neck', 'middle', 'bridge'] as const).map((pos) => (
+                <button
+                  key={pos}
+                  type="button"
+                  className={`btn ${settings.pickupPosition === pos ? 'btn-active' : ''}`}
+                  aria-pressed={settings.pickupPosition === pos}
+                  onClick={() => updateField('pickupPosition', pos)}
+                >
+                  {pos[0].toUpperCase() + pos.slice(1)}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className={`btn ${palmMute ? 'btn-active' : ''}`}
+              aria-pressed={palmMute}
+              onClick={onTogglePalmMute}
+            >
+              Palm mute: {palmMute ? 'on' : 'off'}
+            </button>
+            <button type="button" className="btn btn-primary" onClick={handleTestStrum}>
+              <Zap size={15} aria-hidden="true" />
+              Test tone
+            </button>
+          </div>
         </div>
 
-        <div className="slider-group">
-          <label className="slider-header" htmlFor="amp-bass">
-            <span>Bass</span>
-            <span className="slider-value">{settings.bass}</span>
-          </label>
-          <input
-            id="amp-bass"
-            type="range"
-            min={0}
-            max={100}
-            value={settings.bass}
-            onChange={(e) => updateField('bass', Number(e.target.value))}
-          />
-        </div>
+        {samples.state !== 'ready' && (
+          <p role="status" className="amp-status">
+            {samples.state === 'error'
+              ? 'Some recorded guitar notes could not load, so those notes use a simpler backup sound. Reload the page to try again.'
+              : `Loading the recorded guitar… ${Math.round((samples.loaded / samples.total) * 100)}%`}
+          </p>
+        )}
 
-        <div className="slider-group">
-          <label className="slider-header" htmlFor="amp-mid">
-            <span>Mid</span>
-            <span className="slider-value">{settings.mid}</span>
-          </label>
-          <input
-            id="amp-mid"
-            type="range"
-            min={0}
-            max={100}
-            value={settings.mid}
-            onChange={(e) => updateField('mid', Number(e.target.value))}
-          />
-        </div>
-
-        <div className="slider-group">
-          <label className="slider-header" htmlFor="amp-treble">
-            <span>Treble</span>
-            <span className="slider-value">{settings.treble}</span>
-          </label>
-          <input
-            id="amp-treble"
-            type="range"
-            min={0}
-            max={100}
-            value={settings.treble}
-            onChange={(e) => updateField('treble', Number(e.target.value))}
-          />
-        </div>
-
-        <div className="slider-group">
-          <label className="slider-header" htmlFor="amp-reverb">
-            <span>Spring Reverb</span>
-            <span className="slider-value">{settings.reverb}</span>
-          </label>
-          <input
-            id="amp-reverb"
-            type="range"
-            min={0}
-            max={100}
-            value={settings.reverb}
-            onChange={(e) => updateField('reverb', Number(e.target.value))}
-          />
-        </div>
-
-        <div className="slider-group">
-          <label className="slider-header" htmlFor="amp-delay">
-            <span>Tape Delay</span>
-            <span className="slider-value">{settings.delay}</span>
-          </label>
-          <input
-            id="amp-delay"
-            type="range"
-            min={0}
-            max={100}
-            value={settings.delay}
-            onChange={(e) => updateField('delay', Number(e.target.value))}
-          />
-        </div>
-
-        <div className="slider-group">
-          <label className="slider-header" htmlFor="amp-master">
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-              <Volume2 size={12} aria-hidden="true" /> Master
-            </span>
-            <span className="slider-value">{settings.masterVolume}%</span>
-          </label>
-          <input
-            id="amp-master"
-            type="range"
-            min={0}
-            max={100}
-            value={settings.masterVolume}
-            onChange={(e) => updateField('masterVolume', Number(e.target.value))}
-          />
+        <div className="amp-knobs">
+          <Knob id="amp-gain" label="Gain" value={settings.gain} onChange={(v) => updateField('gain', v)} />
+          <Knob id="amp-bass" label="Bass" value={settings.bass} onChange={(v) => updateField('bass', v)} />
+          <Knob id="amp-mid" label="Mid" value={settings.mid} onChange={(v) => updateField('mid', v)} />
+          <Knob id="amp-treble" label="Treble" value={settings.treble} onChange={(v) => updateField('treble', v)} />
+          <Knob id="amp-reverb" label="Reverb" value={settings.reverb} onChange={(v) => updateField('reverb', v)} />
+          <Knob id="amp-delay" label="Delay" value={settings.delay} onChange={(v) => updateField('delay', v)} />
+          <Knob id="amp-master" label="Master" suffix="%" value={settings.masterVolume} onChange={(v) => updateField('masterVolume', v)} />
         </div>
       </div>
     </section>

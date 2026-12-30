@@ -61,7 +61,7 @@ export const InteractiveFretboard: React.FC<InteractiveFretboardProps> = ({
   onToggleMic,
   livePitch,
 }) => {
-  const [categoryFilter, setCategoryFilter] = useState<'all' | ScaleCategory>('all');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | ScaleCategory>('metal');
   const [labelMode, setLabelMode] = useState<'interval' | 'note'>('interval');
   const [selectedBoxId, setSelectedBoxId] = useState<string>('all');
   const [playingCell, setPlayingCell] = useState<string | null>(null);
@@ -69,6 +69,13 @@ export const InteractiveFretboard: React.FC<InteractiveFretboardProps> = ({
   const [activeRiffId, setActiveRiffId] = useState<string | null>(null);
   const [scaleHits, setScaleHits] = useState(0);
   const [lastLiveStatus, setLastLiveStatus] = useState<'idle' | 'in-scale' | 'out-of-scale'>('idle');
+
+  // Last pluck on each string: which fret, and a counter that restarts the shake
+  const [plucks, setPlucks] = useState<Record<number, { fret: number; n: number }>>({});
+  const showPluck = (stringIdx: number, fret: number) => {
+    setPlayingCell(`${stringIdx}-${fret}`);
+    setPlucks((p) => ({ ...p, [stringIdx]: { fret, n: (p[stringIdx]?.n ?? 0) + 1 } }));
+  };
 
   const demoTimersRef = useRef<number[]>([]);
   const lastCountedMidiRef = useRef<number | null>(null);
@@ -130,7 +137,7 @@ export const InteractiveFretboard: React.FC<InteractiveFretboardProps> = ({
       string: stringIdx,
     });
     const key = `${stringIdx}-${fret}`;
-    setPlayingCell(key);
+    showPluck(stringIdx, fret);
     window.setTimeout(() => {
       setPlayingCell((cur) => (cur === key ? null : cur));
     }, 280);
@@ -176,7 +183,7 @@ export const InteractiveFretboard: React.FC<InteractiveFretboardProps> = ({
           velocity: idx === 0 || idx === seq.length - 1 ? 0.98 : 0.85,
           string: note.stringIdx,
         });
-        setPlayingCell(`${note.stringIdx}-${note.fret}`);
+        showPluck(note.stringIdx, note.fret);
       }, idx * stepMs);
       demoTimersRef.current.push(tId);
     });
@@ -219,7 +226,7 @@ export const InteractiveFretboard: React.FC<InteractiveFretboardProps> = ({
           string: n.stringIdx,
           duration: (durMs / 1000) * (n.palmMute ? 0.8 : 1.15),
         });
-        setPlayingCell(`${n.stringIdx}-${clampedFret}`);
+        showPluck(n.stringIdx, clampedFret);
       }, cursorMs);
       demoTimersRef.current.push(tId);
       cursorMs += durMs;
@@ -476,7 +483,20 @@ export const InteractiveFretboard: React.FC<InteractiveFretboardProps> = ({
               {displayStringIndices.map((stringIdx, visualRowIdx) => {
                 const openMidi = tuning.midiNotes[stringIdx];
                 return (
-                  <div className="fret-row" key={stringIdx}>
+                  <div
+                    className="fret-row"
+                    key={stringIdx}
+                    style={{ '--string-thickness': `${STRING_THICKNESS_PX[stringIdx]}px` } as React.CSSProperties}
+                  >
+                    <span className="string-line" aria-hidden="true" />
+                    {plucks[stringIdx] && (
+                      <span
+                        key={`pluck-${plucks[stringIdx].n}`}
+                        className="string-shake"
+                        style={{ gridColumn: `${plucks[stringIdx].fret + 2} / -1` }}
+                        aria-hidden="true"
+                      />
+                    )}
                     <div className="string-label" aria-hidden="true">
                       {tuning.stringLabels[stringIdx]}
                     </div>
@@ -520,11 +540,6 @@ export const InteractiveFretboard: React.FC<InteractiveFretboardProps> = ({
                           className={`fret-cell ${fret === 0 ? 'nut-cell' : ''} ${
                             !inBox && deg.inScale ? 'outside-box' : ''
                           } ${showInlay ? 'inlay-single' : ''}`}
-                          style={
-                            {
-                              '--string-thickness': `${STRING_THICKNESS_PX[stringIdx]}px`,
-                            } as React.CSSProperties
-                          }
                           aria-label={`String ${6 - stringIdx} (${tuning.stringLabels[stringIdx]}), Fret ${fret}, Note ${noteLabel}${
                             deg.inScale ? `, scale degree ${deg.label}` : ''
                           }`}
@@ -592,8 +607,8 @@ export const InteractiveFretboard: React.FC<InteractiveFretboardProps> = ({
               marginTop: '0.9rem',
               padding: '0.75rem 0.95rem',
               borderRadius: '10px',
-              background: 'rgba(240, 171, 60, 0.08)',
-              border: '1px solid rgba(240, 171, 60, 0.25)',
+              background: 'color-mix(in srgb, var(--heat) 8%, transparent)',
+              border: '1px solid color-mix(in srgb, var(--heat) 25%, transparent)',
               display: 'flex',
               alignItems: 'flex-start',
               gap: '0.65rem',

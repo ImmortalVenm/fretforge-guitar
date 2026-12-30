@@ -26,8 +26,10 @@ export function App() {
   // Shared musical state
   const [tuning, setTuning] = useState<TuningDefinition>(TUNINGS[0]);
   const [rootPitchClass, setRootPitchClass] = useState<number>(4); // E (classic electric guitar key)
-  const [selectedScale, setSelectedScale] = useState<ScaleDefinition>(SCALES[0]); // Minor Blues
-  const [ampSettings, setAmpSettings] = useState<AmpSettings>({ ...AMP_PRESETS['blues-crunch'].settings });
+  const [selectedScale, setSelectedScale] = useState<ScaleDefinition>(
+    () => SCALES.find((s) => s.id === 'phrygian') ?? SCALES[0]
+  );
+  const [ampSettings, setAmpSettings] = useState<AmpSettings>({ ...AMP_PRESETS['metal-high-gain'].settings });
   const [palmMute, setPalmMute] = useState(false);
 
   // Metronome & Backing Track state
@@ -51,6 +53,11 @@ export function App() {
     const tabName = TABS.find((t) => t.id === activeTab)?.label ?? 'Studio';
     document.title = `${tabName} | FretForge Electric Guitar Studio`;
   }, [activeTab]);
+
+  // The whole page takes on the colour of the selected amp
+  useEffect(() => {
+    document.documentElement.dataset.mood = ampSettings.preset;
+  }, [ampSettings.preset]);
 
   // Subscribe to metronome / backing track beat events
   useEffect(() => {
@@ -176,12 +183,9 @@ export function App() {
 
       <header className="app-header">
         <div className="brand-group">
-          <div className="brand-mark" aria-hidden="true">
-            <Guitar size={24} strokeWidth={2.2} />
-          </div>
           <div>
-            <h1 className="brand-title">FretForge Studio</h1>
-            <p className="brand-subtitle">Electric Guitar Scales · Tube Amp · Tuner · USB Recorder</p>
+            <h1 className="brand-title">FretForge</h1>
+            <p className="brand-subtitle">Scales, amp, tuner and recorder for electric guitar</p>
           </div>
         </div>
 
@@ -331,8 +335,7 @@ export function App() {
       </main>
 
       <footer className="app-footer">
-        FretForge Studio · Extended Waveguide Electric Guitar + Dual-Stage Tube Amp + 4×12 Cabinet IR · Ready for USB
-        Interfaces &amp; Future ElevenLabs AI Coach
+        Guitar recordings by Karoryfer Samples, free to use under CC0.
       </footer>
     </div>
   );
